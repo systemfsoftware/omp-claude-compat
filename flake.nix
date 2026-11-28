@@ -12,9 +12,10 @@
       url = "github:systemfsoftware/comment-checker";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    dprint.url = "github:systemfsoftware/dprint";
   };
 
-  outputs = { self, nixpkgs, comment-checker }:
+  outputs = { self, nixpkgs, comment-checker, dprint }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forEachSystem = fn: nixpkgs.lib.genAttrs systems (system: fn nixpkgs.legacyPackages.${system});
@@ -22,10 +23,9 @@
     {
       packages = forEachSystem (pkgs:
         let
-          dprint = pkgs.callPackage ./nix/dprint.nix { };
           cc = comment-checker.packages.${pkgs.system}.comment-checker;
           comment-checker-bwrap = pkgs.callPackage ./nix/comment-checker-bwrap.nix { comment-checker = cc; };
-        in { inherit dprint comment-checker-bwrap; comment-checker = cc; default = dprint; });
+        in { inherit comment-checker-bwrap; comment-checker = cc; });
 
       # pnpm is not a nixpkgs package: `packageManager` pins pnpm@11.21.0 and
       # corepack resolves exactly that version. The shim gives the release
@@ -34,7 +34,7 @@
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
           packages = [
-            self.packages.${pkgs.stdenv.hostPlatform.system}.dprint
+            dprint.packages.${pkgs.stdenv.hostPlatform.system}.default
             self.packages.${pkgs.stdenv.hostPlatform.system}.comment-checker-bwrap
             pkgs.nodejs_24
             pkgs.deno
