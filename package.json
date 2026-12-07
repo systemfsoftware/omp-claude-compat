@@ -29,8 +29,8 @@
     "@types/node": "^24",
     "husky": "^9.1.7",
     "lint-staged": "^17.1.0",
-    "oxlint": "^1.92.0",
-    "oxlint-tsgolint": "7.0.2001",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "turbo": "^2.10.12",
     "typescript": "^7"
   },
