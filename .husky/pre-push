@@ -18,14 +18,15 @@ if [ -z "$main_sha" ]; then
 fi
 
 if ! git cat-file -e "$main_sha^{commit}" 2>/dev/null; then
-  git fetch --quiet "$remote" main || {
-    echo "pre-push: could not fetch $remote main." >&2
-    exit 1
+  git fetch --quiet "$remote" main 2>/dev/null || {
+    echo "pre-push: could not fetch $remote main; skipping the behind-main notice." >&2
+    exit 0
   }
 fi
 
-if ! git merge-base --is-ancestor "$main_sha" HEAD; then
-  echo "pre-push: main is behind $remote/main ($main_sha)." >&2
-  echo "Rebase or merge $remote/main before pushing main." >&2
-  exit 1
+# Freshness is never a push gate: the merge queue tests the merge against
+# current main. Report how far behind main the branch is, but never refuse.
+behind=$(git rev-list --count "HEAD..$main_sha" 2>/dev/null) || behind=0
+if [ "$behind" -gt 0 ]; then
+  echo "pre-push: HEAD is $behind commits behind $remote/main ($main_sha); not refused, the merge queue tests against current main." >&2
 fi
