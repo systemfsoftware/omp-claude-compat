@@ -24,8 +24,7 @@
       packages = forEachSystem (pkgs:
         let
           cc = comment-checker.packages.${pkgs.system}.comment-checker;
-          comment-checker-bwrap = pkgs.callPackage ./nix/comment-checker-bwrap.nix { comment-checker = cc; };
-        in { inherit comment-checker-bwrap; comment-checker = cc; });
+        in { comment-checker = cc; });
 
       # pnpm is not a nixpkgs package: `packageManager` pins pnpm@11.21.0 and
       # corepack resolves exactly that version. The shim gives the release
@@ -35,7 +34,7 @@
         default = pkgs.mkShell {
           packages = [
             dprint.packages.${pkgs.stdenv.hostPlatform.system}.default
-            self.packages.${pkgs.stdenv.hostPlatform.system}.comment-checker-bwrap
+            self.packages.${pkgs.stdenv.hostPlatform.system}.comment-checker
             pkgs.nodejs_24
             pkgs.deno
           ];
