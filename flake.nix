@@ -26,10 +26,6 @@
           cc = comment-checker.packages.${pkgs.system}.comment-checker;
         in { comment-checker = cc; });
 
-      # pnpm is not a nixpkgs package: `packageManager` pins pnpm@11.21.0 and
-      # corepack resolves exactly that version. The shim gives the release
-      # plan a `pnpm` on PATH (`nix develop --command` runs this hook), and a
-      # second, unpinned pnpm is never on PATH.
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
           packages = [
@@ -37,12 +33,8 @@
             self.packages.${pkgs.stdenv.hostPlatform.system}.comment-checker
             pkgs.nodejs_24
             pkgs.deno
+            pkgs.pnpm_12
           ];
-          shellHook = ''
-            mkdir -p "$HOME/.cache/corepack-shims"
-            corepack enable pnpm --install-directory "$HOME/.cache/corepack-shims"
-            export PATH="$HOME/.cache/corepack-shims:$PATH"
-          '';
         };
       });
     };
