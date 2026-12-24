@@ -48,6 +48,10 @@ const malformedJson = Arbitrary.schema(
   ]),
 )
 
+const blockWithoutReason = Arbitrary.schema(
+  S.Literals(['{"hookSpecificOutput":{"permissionDecision":"deny"}}', '{"decision":"block"}']),
+)
+
 const nonStandardExit = Arbitrary.filter(
   Arbitrary.schema(S.Int.check(S.isBetween({ minimum: -5, maximum: 255 }))),
   (code) => code !== 0 && code !== 2,
@@ -118,21 +122,14 @@ describe('interpretHookResult (PBT)', () => {
     return Result.isFailure(verdict) && verdict.failure.error.raw === stdout
   })
 
-  it.prop('∀stderr_Exit2_→BlockCarryingStderr', [stderrText, event], ([stderr, ev]) => {
-    const verdict = interpretHookResult(commandOf({ code: 2, stdout: '', stderr }, ev))
-    return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
-      Match.tag('Block', (block) => block.reason === stderr.trim()),
-      Match.orElse(() => false),
-    )
-  })
-
-  it.prop('∀stdout_Exit2IgnoresStdout_→Block', [anyStdout, event], ([
+  it.prop('∀stderr×stdout_Exit2_→BlockCarryingStderrWhateverStdoutSays', [stderrText, anyStdout, event], ([
+    stderr,
     stdout,
     ev,
   ]) => {
-    const verdict = interpretHookResult(commandOf({ code: 2, stdout, stderr: 'denied' }, ev))
+    const verdict = interpretHookResult(commandOf({ code: 2, stdout, stderr }, ev))
     return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
-      Match.tag('Block', (block) => block.reason === 'denied'),
+      Match.tag('Block', (block) => block.reason === stderr.trim()),
       Match.orElse(() => false),
     )
   })
@@ -249,17 +246,7 @@ describe('interpretHookResult (PBT)', () => {
     )
   })
 
-  it.prop('∀event_Exit0AndDenyWithoutReason_→BlockNamingTheEvent', [event], ([ev]) => {
-    const stdout = JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny' } })
-    const verdict = interpretHookResult(commandOf({ code: 0, stdout, stderr: '' }, ev))
-    return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
-      Match.tag('Block', (block) => block.reason === `Blocked by ${ev} hook`),
-      Match.orElse(() => false),
-    )
-  })
-
-  it.prop('∀event_Exit0AndTopLevelBlockWithoutReason_→BlockNamingTheEvent', [event], ([ev]) => {
-    const stdout = JSON.stringify({ decision: 'block' })
+  it.prop('∀form_Exit0AndBlockWithoutReason_→BlockNamingTheEvent', [blockWithoutReason, event], ([stdout, ev]) => {
     const verdict = interpretHookResult(commandOf({ code: 0, stdout, stderr: '' }, ev))
     return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
       Match.tag('Block', (block) => block.reason === `Blocked by ${ev} hook`),
