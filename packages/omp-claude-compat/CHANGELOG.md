@@ -1,5 +1,11 @@
 # @systemfsoftware/omp-claude-compat
 
+## 5.0.5
+
+### Patch Changes
+
+- Releases are versioned by pnpm from this version on. The code is unchanged.
+
 ## 5.0.4
 
 ### Patch Changes
