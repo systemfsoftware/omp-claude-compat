@@ -2,36 +2,22 @@ import type { InputEvent } from '@oh-my-pi/pi-coding-agent'
 import { Effect, Schema as S, SchemaGetter } from 'effect'
 
 export const ParsedHookOutputSchema = S.Struct({
-  decision: S.optional(S.String),
-  reason: S.optional(S.String),
-  hookSpecificOutput: S.optional(
+  decision: S.optionalKey(S.String),
+  reason: S.optionalKey(S.String),
+  hookSpecificOutput: S.optionalKey(
     S.Struct({
-      permissionDecision: S.optional(S.String),
-      permissionDecisionReason: S.optional(S.String),
-      updatedInput: S.optional(S.Record(S.String, S.Unknown)),
-      additionalContext: S.optional(S.String),
+      permissionDecision: S.optionalKey(S.String),
+      permissionDecisionReason: S.optionalKey(S.String),
+      updatedInput: S.optionalKey(S.Record(S.String, S.Json)),
+      additionalContext: S.optionalKey(S.String),
     }),
   ),
-}).pipe(
-  S.annotate({
-    toArbitrary: () => (fc) =>
-      fc.record({
-        decision: fc.string(),
-        reason: fc.string(),
-        hookSpecificOutput: fc.record({
-          permissionDecision: fc.string(),
-          permissionDecisionReason: fc.string(),
-          updatedInput: fc.dictionary(fc.string(), fc.jsonValue()),
-          additionalContext: fc.string(),
-        }),
-      }),
-  }),
-)
+})
 export type ParsedHookOutput = S.Schema.Type<typeof ParsedHookOutputSchema>
 
 export const HookOutputFromStdout = S.String.pipe(
   S.decodeTo(S.toType(ParsedHookOutputSchema), {
-    decode: SchemaGetter.transformOrFail((stdout) =>
+    decode: SchemaGetter.transformEffect((stdout) =>
       S.decodeUnknownEffect(S.fromJsonString(S.toType(ParsedHookOutputSchema)))(stdout).pipe(
         Effect.mapError((err) => {
           if (S.isSchemaError(err)) {
@@ -42,7 +28,7 @@ export const HookOutputFromStdout = S.String.pipe(
         }),
       )
     ),
-    encode: SchemaGetter.transformOrFail((parsed: ParsedHookOutput) => Effect.succeed(JSON.stringify(parsed))),
+    encode: SchemaGetter.transformEffect((parsed: ParsedHookOutput) => Effect.succeed(JSON.stringify(parsed))),
   }),
 )
 

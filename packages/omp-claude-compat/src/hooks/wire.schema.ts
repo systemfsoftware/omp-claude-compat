@@ -12,43 +12,17 @@ import { Schema as S } from 'effect'
  * change, and translating it would produce a hook payload claiming an edit that is not
  * there.
  */
-export const OmpEdit = S.Struct({ old_text: S.optional(S.Unknown), new_text: S.optional(S.Unknown) }).pipe(
-  S.check(
-    S.makeFilter((entry) => 'old_text' in entry || 'new_text' in entry, {
-      arbitrary: {
-        candidate: {
-          make: (fc) =>
-            fc.oneof(
-              fc.record({ old_text: fc.anything() }),
-              fc.record({ new_text: fc.anything() }),
-              fc.record({ old_text: fc.anything(), new_text: fc.anything() }),
-            ),
-        },
-      },
-    }),
-  ),
-  S.annotate({ identifier: 'OmpEdit' }),
-)
+export const OmpEdit = S.Union([
+  S.Struct({ old_text: S.Unknown, new_text: S.optional(S.Unknown) }),
+  S.Struct({ old_text: S.optional(S.Unknown), new_text: S.Unknown }),
+]).pipe(S.annotate({ identifier: 'OmpEdit' }))
 
 export const OmpEdits = S.Array(OmpEdit).pipe(S.check(S.isNonEmpty()))
 
-export const ClaudeEdit = S.Struct({ old_string: S.optional(S.Unknown), new_string: S.optional(S.Unknown) }).pipe(
-  S.check(
-    S.makeFilter((entry) => 'old_string' in entry || 'new_string' in entry, {
-      arbitrary: {
-        candidate: {
-          make: (fc) =>
-            fc.oneof(
-              fc.record({ old_string: fc.anything() }),
-              fc.record({ new_string: fc.anything() }),
-              fc.record({ old_string: fc.anything(), new_string: fc.anything() }),
-            ),
-        },
-      },
-    }),
-  ),
-  S.annotate({ identifier: 'ClaudeEdit' }),
-)
+export const ClaudeEdit = S.Union([
+  S.Struct({ old_string: S.Unknown, new_string: S.optional(S.Unknown) }),
+  S.Struct({ old_string: S.optional(S.Unknown), new_string: S.Unknown }),
+]).pipe(S.annotate({ identifier: 'ClaudeEdit' }))
 
 export const ClaudeEdits = S.Array(ClaudeEdit)
 

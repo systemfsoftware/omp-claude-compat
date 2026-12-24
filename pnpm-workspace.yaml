@@ -11,3 +11,8 @@ packages:
 
 # Three days (minutes); the same in every systemfsoftware repo, so producer and consumer gates agree.
 minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - "@systemfsoftware/effect-schema-discovery@2.1.8"
+  - "@systemfsoftware/effect-schema-law@6.3.1"
+  - "@systemfsoftware/effect-schema-recursion-budget@2.0.14"
+  - "@systemfsoftware/effect-schema-vite@4.0.2"

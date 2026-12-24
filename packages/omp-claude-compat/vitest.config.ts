@@ -74,7 +74,7 @@ export default defineConfig({
     include: [
       'tests/**/*.test.ts',
       'src/**/__tests__/**/*.test.ts',
-      'src/**/schema-laws.test.ts',
+      'src/**/schema-laws.generated/*.test.ts',
     ],
     pool: 'forks',
     coverage: {
@@ -83,7 +83,7 @@ export default defineConfig({
       reporter: ['json', 'html', 'lcov'],
     },
   },
-  plugins: [inlineSchemaTests()],
+  plugins: [inlineSchemaTests({ shards: 2 })],
   resolve: {
     conditions: ['@systemfsoftware/source'],
     alias: publicSubpaths.map(([find, module]) => ({

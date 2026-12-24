@@ -1,7 +1,7 @@
 import { describe, it } from '@effect/vitest'
 import { Exit, Match, Option, Result } from 'effect'
 import { Schema as S } from 'effect'
-import { FastCheck as fc } from 'effect/testing'
+import * as Arbitrary from 'effect/Arbitrary'
 import { HookOutputFromStdout, type ParsedHookOutput } from '../hooks.schema.js'
 import { InterpretHookCommand, interpretHookResult } from '../interpret-hook-result.workflow.js'
 
@@ -13,36 +13,72 @@ const parsedOf = (stdout: string): Option.Option<ParsedHookOutput> =>
     onSuccess: Option.some,
   })
 
-const event = fc.constantFrom('PreToolUse', 'PostToolUse', 'SessionStart', 'UserPromptSubmit', 'SessionEnd')
-
-const blankStdout = fc.array(fc.constantFrom(' ', '\n', '\t', '\r'), { maxLength: 6 }).map((cs) => cs.join(''))
-
-const leadingBlank = fc.array(fc.constantFrom(' ', '\n', '\t', '\r'), { minLength: 1, maxLength: 6 })
-  .map((cs) => cs.join(''))
-
-const plainTextChar = fc.constantFrom('a', 'z', 'A', 'Z', '0', '9', '-', '_', ' ', '.', ':', '[', '"')
-
-const plainStdout = fc
-  .tuple(fc.constantFrom('a', 'z', 'A', '0', '-', '[', '"', '.'), fc.array(plainTextChar, { maxLength: 20 }))
-  .map(([head, rest]) => head + rest.join(''))
-
-const malformedJson = fc.constantFrom(
-  '{"decision":',
-  '{',
-  '{ "decision": "block"',
-  '{not json at all}',
-  '{}}',
+const event = Arbitrary.schema(
+  S.Literals(['PreToolUse', 'PostToolUse', 'SessionStart', 'UserPromptSubmit', 'SessionEnd']),
 )
 
-const nonStandardExit = fc.oneof(
-  fc.integer({ min: -5, max: -1 }),
-  fc.constant(1),
-  fc.integer({ min: 3, max: 255 }),
+const concat = (head: ReadonlyArray<string>, rest: ReadonlyArray<string>, maxLength: number) =>
+  Arbitrary.map(
+    Arbitrary.schema(S.Tuple([S.Literals(head), S.Array(S.Literals(rest)).check(S.isMaxLength(maxLength))])),
+    ([first, others]) => first + others.join(''),
+  )
+
+const blankChars = [' ', '\n', '\t', '\r']
+
+const blankStdout = Arbitrary.map(
+  Arbitrary.schema(S.Array(S.Literals(blankChars)).check(S.isMaxLength(6))),
+  (cs) => cs.join(''),
 )
 
-const stderrText = fc
-  .tuple(fc.constantFrom('x', 'y', '!'), fc.array(fc.constantFrom('x', 'y', ' ', '!'), { maxLength: 9 }))
-  .map(([head, rest]) => head + rest.join(''))
+const leadingBlank = concat(blankChars, blankChars, 5)
+
+const plainStdout = concat(
+  ['a', 'z', 'A', '0', '-', '[', '"', '.'],
+  ['a', 'z', 'A', 'Z', '0', '9', '-', '_', ' ', '.', ':', '[', '"'],
+  20,
+)
+
+const malformedJson = Arbitrary.schema(
+  S.Literals([
+    '{"decision":',
+    '{',
+    '{ "decision": "block"',
+    '{not json at all}',
+    '{}}',
+  ]),
+)
+
+const blockWithoutReason = Arbitrary.schema(
+  S.Literals(['{"hookSpecificOutput":{"permissionDecision":"deny"}}', '{"decision":"block"}']),
+)
+
+const nonStandardExit = Arbitrary.filter(
+  Arbitrary.schema(S.Int.check(S.isBetween({ minimum: -5, maximum: 255 }))),
+  (code) => code !== 0 && code !== 2,
+)
+
+const stderrText = concat(['x', 'y', '!'], ['x', 'y', ' ', '!'], 9)
+
+const anyStdout = Arbitrary.flatMap(
+  Arbitrary.schema(S.Literals(['blank', 'plain', 'malformed'])),
+  (kind) =>
+    Match.value(kind).pipe(
+      Match.when('blank', () => blankStdout),
+      Match.when('plain', () => plainStdout),
+      Match.when('malformed', () => malformedJson),
+      Match.exhaustive,
+    ),
+)
+
+const blankOrPlainStdout = Arbitrary.flatMap(
+  Arbitrary.schema(S.Literals(['blank', 'plain'])),
+  (kind) =>
+    Match.value(kind).pipe(
+      Match.when('blank', () => blankStdout),
+      Match.when('plain', () => plainStdout),
+      Match.exhaustive,
+    ),
+)
 
 const commandOf = (result: { readonly code: number; readonly stdout: string; readonly stderr: string }, ev: string) =>
   new InterpretHookCommand({ result, event: ev, parsed: parsedOf(result.stdout) })
@@ -53,6 +89,16 @@ const escapeKnownDecision = (s: string): string => {
   }
   return s
 }
+
+const decisionText = Arbitrary.flatMap(
+  Arbitrary.schema(S.Literals(['known', 'other'])),
+  (kind) =>
+    Match.value(kind).pipe(
+      Match.when('known', () => Arbitrary.schema(S.Literals(['deny', 'block']))),
+      Match.when('other', () => Arbitrary.map(Arbitrary.schema(S.String), escapeKnownDecision)),
+      Match.exhaustive,
+    ),
+)
 
 describe('interpretHookResult (PBT)', () => {
   it.prop('∀stdout_Exit0AndBlankStdout_→Allow', [blankStdout, event], ([stdout, ev]) => {
@@ -76,21 +122,14 @@ describe('interpretHookResult (PBT)', () => {
     return Result.isFailure(verdict) && verdict.failure.error.raw === stdout
   })
 
-  it.prop('∀stderr_Exit2_→BlockCarryingStderr', [stderrText, event], ([stderr, ev]) => {
-    const verdict = interpretHookResult(commandOf({ code: 2, stdout: '', stderr }, ev))
-    return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
-      Match.tag('Block', (block) => block.reason === stderr.trim()),
-      Match.orElse(() => false),
-    )
-  })
-
-  it.prop('∀stdout_Exit2IgnoresStdout_→Block', [fc.oneof(blankStdout, plainStdout, malformedJson), event], ([
+  it.prop('∀stderr×stdout_Exit2_→BlockCarryingStderrWhateverStdoutSays', [stderrText, anyStdout, event], ([
+    stderr,
     stdout,
     ev,
   ]) => {
-    const verdict = interpretHookResult(commandOf({ code: 2, stdout, stderr: 'denied' }, ev))
+    const verdict = interpretHookResult(commandOf({ code: 2, stdout, stderr }, ev))
     return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
-      Match.tag('Block', (block) => block.reason === 'denied'),
+      Match.tag('Block', (block) => block.reason === stderr.trim()),
       Match.orElse(() => false),
     )
   })
@@ -142,10 +181,7 @@ describe('interpretHookResult (PBT)', () => {
   // recognized decisions, the mapped arm fuzzes the rest without colliding
   // into them (a filtered arbitrary would mostly discard its samples).
   it.prop('∀decision_Exit0DecisionJsonWithoutHookOutput_→VerdictFromDecisionAlone', [
-    fc.oneof(
-      fc.constantFrom('deny', 'block'),
-      fc.string().map(escapeKnownDecision),
-    ),
+    decisionText,
     event,
   ], ([decision, ev]) => {
     const stdout = JSON.stringify({ decision })
@@ -210,17 +246,7 @@ describe('interpretHookResult (PBT)', () => {
     )
   })
 
-  it.prop('∀event_Exit0AndDenyWithoutReason_→BlockNamingTheEvent', [event], ([ev]) => {
-    const stdout = JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny' } })
-    const verdict = interpretHookResult(commandOf({ code: 0, stdout, stderr: '' }, ev))
-    return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
-      Match.tag('Block', (block) => block.reason === `Blocked by ${ev} hook`),
-      Match.orElse(() => false),
-    )
-  })
-
-  it.prop('∀event_Exit0AndTopLevelBlockWithoutReason_→BlockNamingTheEvent', [event], ([ev]) => {
-    const stdout = JSON.stringify({ decision: 'block' })
+  it.prop('∀form_Exit0AndBlockWithoutReason_→BlockNamingTheEvent', [blockWithoutReason, event], ([stdout, ev]) => {
     const verdict = interpretHookResult(commandOf({ code: 0, stdout, stderr: '' }, ev))
     return Result.isSuccess(verdict) && Match.value(verdict.success).pipe(
       Match.tag('Block', (block) => block.reason === `Blocked by ${ev} hook`),
@@ -232,7 +258,7 @@ describe('interpretHookResult (PBT)', () => {
 describe('interpretHookResult channels (PBT)', () => {
   it.prop(
     '∀cs_Verdict_→SuccessCarriesExitContext',
-    [nonStandardExit, fc.oneof(blankStdout, plainStdout), event],
+    [nonStandardExit, blankOrPlainStdout, event],
     ([code, stdout, ev]) => {
       const result = interpretHookResult(commandOf({ code, stdout, stderr: '' }, ev))
       return Result.isSuccess(result) && result.success.code === code && result.success.stdout === stdout

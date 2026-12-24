@@ -8,3 +8,4 @@ reports/
 .mcp.json
 .turbo/
 .direnv/
+schema-laws.generated/
