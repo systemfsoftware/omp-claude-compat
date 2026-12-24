@@ -61,7 +61,7 @@ const SettingsFlat = S.Struct({
 
 const LiftFlatSettingsACL = SettingsFlat.pipe(
   S.decodeTo(S.toType(SettingsWrapped), {
-    decode: SchemaGetter.transformOrFail(({ disableAllHooks, ...hooks }) => {
+    decode: SchemaGetter.transformEffect(({ disableAllHooks, ...hooks }) => {
       if (disableAllHooks === undefined) {
         return Effect.succeed({ hooks })
       } else {

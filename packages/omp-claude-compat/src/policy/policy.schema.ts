@@ -1,24 +1,7 @@
 import { parse, stringify } from '@std/toml'
 import { Effect, Schema, SchemaGetter, SchemaIssue } from 'effect'
 
-const sanitizePolicyKey = (key: string): string => {
-  if (key === '__proto__') {
-    return `${key}!`
-  }
-  return key
-}
-
-const PolicyKey = Schema.String.pipe(
-  Schema.check(
-    Schema.makeFilter((key) => key !== '__proto__', {
-      arbitrary: {
-        candidate: {
-          make: (fc) => fc.string().map(sanitizePolicyKey),
-        },
-      },
-    }),
-  ),
-)
+const PolicyKey = Schema.String.pipe(Schema.check(Schema.isPattern(/^(?!__proto__$)[\s\S]*$/)))
 
 export const Policy = Schema.Record(
   PolicyKey,
@@ -42,7 +25,7 @@ const TOML_PARSE_ERROR = (e: unknown): SchemaIssue.Issue =>
 
 export const PolicyFromToml: Schema.Codec<Policy, string> = Schema.String.pipe(
   Schema.decodeTo(Schema.toType(Policy), {
-    decode: SchemaGetter.transformOrFail((raw) =>
+    decode: SchemaGetter.transformEffect((raw) =>
       Effect.try({
         try: () => parse(raw),
         catch: TOML_PARSE_ERROR,
