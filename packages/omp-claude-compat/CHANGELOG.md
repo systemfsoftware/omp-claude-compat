@@ -1,5 +1,13 @@
 # @systemfsoftware/omp-claude-compat
 
+## 6.0.0
+
+### Major Changes
+
+- Require `effect` and `@effect/platform-node` 4.2.1 or newer.
+
+  Parsed hook output fields are now absent rather than `undefined` when a hook omits them, and `updatedInput` values are typed as JSON.
+
 ## 5.0.5
 
 ### Patch Changes
