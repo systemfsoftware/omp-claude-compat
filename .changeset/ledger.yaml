@@ -10,3 +10,7 @@
   dir: packages/omp-claude-compat
   intents:
     - pnpm-versioning
+"@systemfsoftware/omp-claude-compat@6.0.0":
+  dir: packages/omp-claude-compat
+  intents:
+    - quiet-owls-check
