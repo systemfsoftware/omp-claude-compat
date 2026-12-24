@@ -3,6 +3,9 @@ allowBuilds:
   onnxruntime-node: false
   protobufjs: false
   sharp: false
+versioning:
+  changelog:
+    storage: repository
 packages:
   - packages/*
 
