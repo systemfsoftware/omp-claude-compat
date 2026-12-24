@@ -6,3 +6,7 @@
   dir: packages/omp-claude-compat
   intents:
     - fix-resolvable-deps
+"@systemfsoftware/omp-claude-compat@5.0.5":
+  dir: packages/omp-claude-compat
+  intents:
+    - pnpm-versioning
